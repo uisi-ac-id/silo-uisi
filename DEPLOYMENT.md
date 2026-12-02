@@ -165,20 +165,25 @@ git tag -a v1.2.3 -m "Release 1.2.3"
 git push origin v1.2.3
 ```
 
-Workflow membangun target `runner` dari `Dockerfile` untuk `linux/amd64`, lalu
-menerbitkan dua tag image:
+Workflow membangun target `runner` (aplikasi) dan `migrator` (Prisma CLI,
+schema, dan seeder) dari `Dockerfile` untuk `linux/amd64`. Kedua image
+dibangun paralel dan masing-masing diterbitkan dengan tag versi dan `latest`:
 
 ```text
 ghcr.io/uisi-ac-id/silo-uisi:1.2.3
 ghcr.io/uisi-ac-id/silo-uisi:latest
+ghcr.io/uisi-ac-id/silo-uisi-migrate:1.2.3
+ghcr.io/uisi-ac-id/silo-uisi-migrate:latest
 ```
 
 `latest` diperbarui setiap publikasi yang berhasil. Nama image mengikuti nama
 repository GitHub dalam huruf kecil. Autentikasi memakai `GITHUB_TOKEN` bawaan
 dengan izin `packages: write`, sehingga tidak memerlukan PAT atau secret
 Cloudinary. Environment aplikasi tetap diisi saat container dijalankan.
-Image ini hanya berisi aplikasi; service migrasi tetap memakai target
-`migrator` dari konfigurasi Compose yang ada.
+Image `silo-uisi-migrate` ditujukan untuk service `migrate`, dengan
+`DATABASE_URL` dan `RUN_SEED` diisi saat runtime. Gunakan versi yang sama
+untuk image aplikasi dan migrator. Konfigurasi Compose yang ada masih
+membangun kedua image secara lokal.
 
 ---
 

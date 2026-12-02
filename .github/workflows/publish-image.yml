@@ -15,8 +15,17 @@ concurrency:
 
 jobs:
   publish:
+    name: Publish ${{ matrix.target }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: runner
+            image-suffix: ''
+          - target: migrator
+            image-suffix: '-migrate'
     steps:
       - name: Checkout release tag
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -51,20 +60,20 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push application image
+      - name: Build and push image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
           file: ./Dockerfile
-          target: runner
+          target: ${{ matrix.target }}
           platforms: linux/amd64
           push: true
           tags: |
-            ${{ steps.release.outputs.image }}:${{ steps.release.outputs.version }}
-            ${{ steps.release.outputs.image }}:latest
+            ${{ steps.release.outputs.image }}${{ matrix.image-suffix }}:${{ steps.release.outputs.version }}
+            ${{ steps.release.outputs.image }}${{ matrix.image-suffix }}:latest
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.version=${{ steps.release.outputs.version }}
             org.opencontainers.image.revision=${{ github.sha }}
-          cache-from: type=gha,scope=silo-uisi-runner
-          cache-to: type=gha,mode=max,scope=silo-uisi-runner
+          cache-from: type=gha,scope=silo-uisi-${{ matrix.target }}
+          cache-to: type=gha,mode=max,scope=silo-uisi-${{ matrix.target }}
