@@ -1,0 +1,82 @@
+name: silo-uisi
+
+services:
+  postgres:
+    image: postgres:17.11-alpine3.23
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER wajib di-set}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD wajib di-set}
+      POSTGRES_DB: ${POSTGRES_DB:-silo_uisi}
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=scram-sha-256"
+      PGDATA: /var/lib/postgresql/data/pgdata
+      TZ: ${TZ:-Asia/Jakarta}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB} -q"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - internal
+
+  migrate:
+    build:
+      context: .
+      target: migrator
+    image: silo-uisi-migrate:latest
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-silo_uisi}?schema=public&connection_limit=5
+      RUN_SEED: ${RUN_SEED:-false}
+      TZ: ${TZ:-Asia/Jakarta}
+    networks:
+      - internal
+
+  app:
+    build:
+      context: .
+      target: runner
+    image: silo-uisi-app:latest
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+      TZ: ${TZ:-Asia/Jakarta}
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-silo_uisi}?schema=public&connection_limit=10&pool_timeout=20
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET wajib di-set}
+      MEDIA_ROOT: /app/storage/media
+      MEDIA_MAX_BYTES: ${MEDIA_MAX_BYTES:-8388608}
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - nextcache:/app/.next/cache
+      - type: bind
+        source: ${MEDIA_HOST_DIR:?MEDIA_HOST_DIR wajib di-set}
+        target: /app/storage/media
+        bind:
+          create_host_path: false
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - internal
+      - edge
+
+networks:
+  internal:
+    internal: true
+  edge:
+
+volumes:
+  pgdata:
+  nextcache:
