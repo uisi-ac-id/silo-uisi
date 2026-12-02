@@ -149,6 +149,39 @@ Seeder bersifat destruktif terhadap sebagian data. Jangan biarkan
 
 ---
 
+## 4b. Publikasi image ke GHCR
+
+Workflow `.github/workflows/publish-image.yml` berjalan saat tag dengan format
+`vMAJOR.MINOR.PATCH` di-push. Commit yang ditandai harus sudah menjadi bagian
+dari riwayat branch `main`; tag dari commit yang belum masuk `main` akan gagal
+validasi sebelum build dan publikasi.
+
+Contoh merilis versi `1.2.3` setelah perubahan workflow masuk ke `main`:
+
+```bash
+git switch main
+git pull --ff-only origin main
+git tag -a v1.2.3 -m "Release 1.2.3"
+git push origin v1.2.3
+```
+
+Workflow membangun target `runner` dari `Dockerfile` untuk `linux/amd64`, lalu
+menerbitkan dua tag image:
+
+```text
+ghcr.io/uisi-ac-id/silo-uisi:1.2.3
+ghcr.io/uisi-ac-id/silo-uisi:latest
+```
+
+`latest` diperbarui setiap publikasi yang berhasil. Nama image mengikuti nama
+repository GitHub dalam huruf kecil. Autentikasi memakai `GITHUB_TOKEN` bawaan
+dengan izin `packages: write`, sehingga tidak memerlukan PAT atau secret
+Cloudinary. Environment aplikasi tetap diisi saat container dijalankan.
+Image ini hanya berisi aplikasi; service migrasi tetap memakai target
+`migrator` dari konfigurasi Compose yang ada.
+
+---
+
 ## 5. Operasional harian
 
 ```bash
